@@ -245,11 +245,10 @@ impl<'r> JsonLines<'r> {
 
         // there should only be one trailing newline from a valid response, remove all of them though so we don't need
         // to special case the last empty line
-        while re.last() == Some(&b'\n') {
-            re = &re[..re.len() - 1];
-        }
+        re = re.trim_ascii_end();
 
         for item in crate::utils::split(re, b'\n') {
+            let item = item.trim_ascii();
             if item.len() < 2 || item[0] != b'{' || item[item.len() - 1] != b'}' {
                 return Err(crate::error::InvalidJsonLines::NotJson(line));
             }
@@ -361,7 +360,7 @@ impl<'r> Iterator for IndexEntryIter<'r> {
         match self {
             Self::Remote(r) => r.next().map(|json| IndexEntryVersion {
                 version: None,
-                json,
+                json: json.trim_ascii(),
             }),
             Self::Cache(c) => {
                 let version = c.next()?;
@@ -369,7 +368,7 @@ impl<'r> Iterator for IndexEntryIter<'r> {
 
                 Some(IndexEntryVersion {
                     version: Some(version),
-                    json,
+                    json: json.trim_ascii(),
                 })
             }
         }
@@ -445,14 +444,13 @@ impl IndexEntryVersion<'_> {
         // searching and assume false once we hit a '}' with the assumption that the overall structure will stay the same
         // and this indicates the end of the `deps` object. If that isn't the case and yanked moves to before the `deps`
         // section then we could add advancement of the iterator from where it left off if we already parsed the version
-        if iter.next_back().map_or(b'%', |i| self.json[i]) != b'}' {
+        let Some(mut end) = iter.next_back().filter(|i| self.json[*i] == b'}') else {
             return Err(Error::Io(std::io::Error::new(
                 std::io::ErrorKind::UnexpectedEof,
                 "expected version to end with '}' but it did not",
             )));
-        }
+        };
 
-        let mut end = self.json.len() - 1;
         let yanked = loop {
             let Some(next) = iter.next_back() else {
                 break false;

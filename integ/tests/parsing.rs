@@ -1,6 +1,8 @@
 #[test]
 fn walks_entries() {
     const EXTRA_SPACES: &[u8] = include_bytes!("extra_spaces.json");
+    const STUPID_LINE_ENDINGS: &[u8] = include_bytes!("stupid_line_endings.json");
+
     let lock = tame_index::flock::FileLock::unlocked();
 
     for ie in [
@@ -13,8 +15,15 @@ fn walks_entries() {
         ),
         tame_index::index::IndexEntry::Cache(
             tame_index::index::LockedMmap::mmap(
+                tame_index::Path::new(&format!("{}/tests/cache.bin", env!("CARGO_MANIFEST_DIR"))),
+                &lock,
+            )
+            .unwrap(),
+        ),
+        tame_index::index::IndexEntry::Cache(
+            tame_index::index::LockedMmap::mmap(
                 tame_index::Path::new(&format!(
-                    "{}/tests/cache_git.bin",
+                    "{}/tests/cache_stupid.bin",
                     env!("CARGO_MANIFEST_DIR")
                 )),
                 &lock,
@@ -23,6 +32,9 @@ fn walks_entries() {
         ),
         tame_index::index::IndexEntry::Remote(
             tame_index::index::JsonLines::validate(EXTRA_SPACES).unwrap(),
+        ),
+        tame_index::index::IndexEntry::Remote(
+            tame_index::index::JsonLines::validate(STUPID_LINE_ENDINGS).unwrap(),
         ),
     ] {
         let ik = ie.deserialize().unwrap();
