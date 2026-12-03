@@ -6,6 +6,9 @@ fn walks_entries() {
     const STUPID_LINE_ENDINGS: &[u8] = include_bytes!("stupid_line_endings.json");
     const EGREGIOUS_LINE_ENDINGS: &[u8] = include_bytes!("egregious_line_endings.json");
 
+    // Ensure that gitattributes are correct, these files must use stupid line endings to actually be useful test cases
+    assert!(EGREGIOUS_LINE_ENDINGS.contains("\r\n") && STUPID_LINE_ENDINGS.contains("\r\n"));
+
     let lock = tame_index::flock::FileLock::unlocked();
 
     let dir = format!("{}/tests/", env!("CARGO_MANIFEST_DIR"));
