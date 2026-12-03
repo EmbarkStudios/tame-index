@@ -7,7 +7,7 @@ fn walks_entries() {
     const EGREGIOUS_LINE_ENDINGS: &[u8] = include_bytes!("egregious_line_endings.json");
 
     // Ensure that gitattributes are correct, these files must use stupid line endings to actually be useful test cases
-    assert!(EGREGIOUS_LINE_ENDINGS.contains("\r\n") && STUPID_LINE_ENDINGS.contains("\r\n"));
+    assert!(EGREGIOUS_LINE_ENDINGS.contains(&b'\r') && STUPID_LINE_ENDINGS.contains(&b'\r'));
 
     let lock = tame_index::flock::FileLock::unlocked();
 
@@ -64,13 +64,20 @@ fn walks_entries() {
             )
             .unwrap(),
         ),
+        IndexEntry::Cache(
+            index::LockedMmap::mmap(
+                tame_index::Path::new(&format!("{dir}cache_insane.bin")),
+                &lock,
+            )
+            .unwrap(),
+        ),
     ];
 
     for ie in &all {
         matches_serde(ie);
     }
 
-    for crate_two in all[1..all.len() - 2].iter() {
+    for crate_two in all[1..all.len() - 3].iter() {
         for (actual, expected) in crate_two
             .iter()
             .unwrap()
