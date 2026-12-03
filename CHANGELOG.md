@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
+### Fixed
+- [PR#130](https://github.com/EmbarkStudios/tame-index/pull/130) resolved [#129](https://github.com/EmbarkStudios/tame-index/issues/129) by correcting several places where JSON lines parsing and cargo cache parsing were too strict with regard to trailing whitespace being the same across all registry implementations as there is at least one that diverges and uses CRLF line endings.
+
 ## [0.28.0] - 2026-11-27
 ### Fixed
 - [PR#126](https://github.com/EmbarkStudios/tame-index/pull/126) resolved [#122](https://github.com/EmbarkStudios/tame-index/issues/122) by correcting handling urls with a user.
