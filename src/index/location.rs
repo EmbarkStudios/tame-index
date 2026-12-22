@@ -339,19 +339,25 @@ pub(crate) fn get_source_replacement<'iu>(
             matches.then_some(source.get("replace-with")?.as_str()?)
         })?;
 
-        let sources = config.pointer("/source")?.as_table()?;
-        let replace_src = sources.get(repw)?.as_table()?;
-
-        if let Some(rr) = replace_src.get("registry") {
-            rr.as_str()
-                .map(|r| IndexUrl::NonCratesIo(r.to_owned().into()))
-        } else if let Some(rlr) = replace_src.get("local-registry") {
-            let rel_path = rlr.as_str()?;
-            Some(IndexUrl::Local(
-                config_path.parent()?.parent()?.join(rel_path).into(),
-            ))
+        if let Some(replace_src) = sources.get(repw).and_then(|s| s.as_table()) {
+            if let Some(rr) = replace_src.get("registry") {
+                rr.as_str()
+                    .map(|r| IndexUrl::NonCratesIo(r.to_owned().into()))
+            } else if let Some(rlr) = replace_src.get("local-registry") {
+                let rel_path = rlr.as_str()?;
+                Some(IndexUrl::Local(
+                    config_path.parent()?.parent()?.join(rel_path).into(),
+                ))
+            } else {
+                None
+            }
         } else {
-            None
+            let registries = config.as_table()?.get("registries")?.as_table()?;
+            let replace_reg = registries.get(repw)?.as_table()?;
+            replace_reg
+                .get("index")?
+                .as_str()
+                .map(|r| IndexUrl::NonCratesIo(r.to_owned().into()))
         }
     })
 }
@@ -369,5 +375,66 @@ mod test {
             .unwrap(),
             crate::index::ComboIndexCache::Sparse(_)
         ));
+    }
+
+    #[test]
+    fn source_replacement_resolves_registries() {
+        let dir = std::env::temp_dir().join(format!(
+            "tame-index-test-replace-reg-{}",
+            std::process::id()
+        ));
+        let cargo_dir = dir.join(".cargo");
+        std::fs::create_dir_all(&cargo_dir).unwrap();
+        std::fs::write(
+            cargo_dir.join("config.toml"),
+            r#"
+[registries.my-crates-io-proxy]
+index = "sparse+https://my-kellnr-instance.com/api/v1/cratesio"
+
+[source.crates-io]
+replace-with = "my-crates-io-proxy"
+"#,
+        )
+        .unwrap();
+
+        let root = crate::PathBuf::from_path_buf(dir.clone()).unwrap();
+        let url = super::IndexUrl::crates_io(Some(root), None, None).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(
+            url.as_str(),
+            "sparse+https://my-kellnr-instance.com/api/v1/cratesio"
+        );
+        assert!(url.is_sparse());
+    }
+
+    #[test]
+    fn source_replacement_prefers_source_over_registries() {
+        let dir = std::env::temp_dir().join(format!(
+            "tame-index-test-replace-src-{}",
+            std::process::id()
+        ));
+        let cargo_dir = dir.join(".cargo");
+        std::fs::create_dir_all(&cargo_dir).unwrap();
+        std::fs::write(
+            cargo_dir.join("config.toml"),
+            r#"
+[registries.mirror]
+index = "sparse+https://registry.example.com/index"
+
+[source.mirror]
+registry = "sparse+https://source.example.com/index"
+
+[source.crates-io]
+replace-with = "mirror"
+"#,
+        )
+        .unwrap();
+
+        let root = crate::PathBuf::from_path_buf(dir.clone()).unwrap();
+        let url = super::IndexUrl::crates_io(Some(root), None, None).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(url.as_str(), "sparse+https://source.example.com/index");
     }
 }
